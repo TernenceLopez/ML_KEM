@@ -1,0 +1,11 @@
+/.idea/.gitignore
+/CMakeLists.txt
+/.idea/editor.xml
+/.idea/KEM.iml
+/kyber1024/Makefile
+/.idea/misc.xml
+/.idea/modules.xml
+/kyber1024/PQCgenKAT_kem
+/kyber1024/PQCkemKAT_3168.req
+/kyber1024/PQCkemKAT_3168.rsp
+/.idea/vcs.xml
