@@ -88,18 +88,102 @@ static int16_t fqmul(int16_t a, int16_t b) {
 * Arguments:   - int16_t r[256]: pointer to input/output vector of elements
 *                                of Zq
 **************************************************/
-void ntt(int16_t r[256]) {
-  unsigned int len, start, j, k;
-  int16_t t, zeta;
+// void ntt(int16_t r[256]) {
+//   unsigned int len, start, j, k;
+//   int16_t t, zeta;
+//
+//   k = 1;
+//   for(len = 128; len >= 2; len >>= 1) {
+//     for(start = 0; start < 256; start = j + len) {
+//       zeta = zetas[k++];
+//       for(j = start; j < start + len; ++j) {
+//         t = fqmul(zeta, r[j + len]);
+//         r[j + len] = r[j] - t;
+//         r[j] = r[j] + t;
+//       }
+//     }
+//   }
+// }
 
-  k = 1;
-  for(len = 128; len >= 2; len >>= 1) {
+
+static int32_t modq(int64_t a) {
+  a %= KYBER_Q;
+  if(a < 0)
+    a += KYBER_Q;
+  return (int32_t)a;
+}
+
+static int32_t ntt_sub(int32_t a, int32_t b) {
+  return modq((int64_t)a - b);
+}
+
+static int32_t ntt_add(int32_t a, int32_t b) {
+  return modq((int64_t)a + b);
+}
+
+static unsigned int brv8(unsigned int k) {
+  unsigned int r = 0;
+  unsigned int i;
+
+  for(i = 0; i < 8; i++) {
+    r = (r << 1) | (k & 1);
+    k >>= 1;
+  }
+  return r;
+}
+
+static int32_t powmod_root(unsigned int exp) {
+  int64_t result = 1;
+  int64_t base = 17; // TODO
+
+  while(exp != 0) {
+    if(exp & 1)
+      result = (result * base) % KYBER_Q;
+    base = (base * base) % KYBER_Q;
+    exp >>= 1;
+  }
+  return (int32_t)result;
+}
+
+static int32_t zeta_from_k(unsigned int k) {
+  int64_t w;
+  unsigned int exp;
+
+  exp = brv8(k);
+  w = powmod_root(exp);
+
+  w = (w * (int64_t)MONT) % KYBER_Q;
+
+  return modq(w);
+}
+
+static int32_t inv_zeta_from_k(unsigned int k) {
+  int32_t z;
+  int nonnegative;
+
+  z = zeta_from_k(k);
+  // nonnegative = (mode == NTT_STD_UNSIGNED || mode == NTT_MONT_UNSIGNED);
+  nonnegative = 1;
+  if(nonnegative)
+    return modq(KYBER_Q - z);
+  return -z;
+}
+
+
+void ntt(int16_t a[256]) {
+  unsigned int len, start, j, k;
+  int32_t zeta, t;
+
+  k = 0;
+  // for(len = 128; len > 0; len >>= 1) {
+  for(len = 128; len >= 2; len >>= 1) { // TODO: len=1不需要处理
     for(start = 0; start < 256; start = j + len) {
-      zeta = zetas[k++];
+      // zeta = zeta_from_k(++k);
+      zeta = zetas[++k]; // TODO: 126bit数组存储
       for(j = start; j < start + len; ++j) {
-        t = fqmul(zeta, r[j + len]);
-        r[j + len] = r[j] - t;
-        r[j] = r[j] + t;
+        t = fqmul(zeta, a[j + len]);
+        a[j + len] = ntt_sub(a[j], t);
+        a[j] = ntt_add(a[j], t);
       }
     }
   }
@@ -115,25 +199,57 @@ void ntt(int16_t r[256]) {
 * Arguments:   - int16_t r[256]: pointer to input/output vector of elements
 *                                of Zq
 **************************************************/
-void invntt(int16_t r[256]) {
-  unsigned int start, len, j, k;
-  int16_t t, zeta;
+// void invntt(int16_t r[256]) {
+//   unsigned int start, len, j, k;
+//   int16_t t, zeta;
+//
+//   k = 0;
+//   for(len = 2; len <= 128; len <<= 1) {
+//     for(start = 0; start < 256; start = j + len) {
+//       zeta = zetas_inv[k++];
+//       for(j = start; j < start + len; ++j) {
+//         t = r[j];
+//         r[j] = barrett_reduce(t + r[j + len]);
+//         r[j + len] = t - r[j + len];
+//         r[j + len] = fqmul(zeta, r[j + len]);
+//       }
+//     }
+//   }
+//
+//   for(j = 0; j < 256; ++j)
+//     r[j] = fqmul(r[j], zetas_inv[127]);
+// }
 
-  k = 0;
-  for(len = 2; len <= 128; len <<= 1) {
+static int32_t ntt_mul(int32_t z, int32_t x) {
+  int64_t prod;
+  prod = (int64_t)z * x;
+  return montgomery_reduce(prod);
+}
+
+void invntt(int16_t a[256]) {
+  unsigned int start, len, j, k;
+  int32_t t, zeta;
+
+  // k = 256;
+  k = 0; // TODO
+  // for(len = 1; len < 256; len <<= 1) {
+  for(len = 2; len < 256; len <<= 1) {
     for(start = 0; start < 256; start = j + len) {
+      // zeta = inv_zeta_from_k(--k);   // TODO
       zeta = zetas_inv[k++];
       for(j = start; j < start + len; ++j) {
-        t = r[j];
-        r[j] = barrett_reduce(t + r[j + len]);
-        r[j + len] = t - r[j + len];
-        r[j + len] = fqmul(zeta, r[j + len]);
+        t = a[j];
+        a[j] = ntt_add(t, a[j + len]);
+        a[j + len] = ntt_sub(t, a[j + len]);
+        a[j + len] = ntt_mul(zeta, a[j + len]);
       }
     }
   }
 
-  for(j = 0; j < 256; ++j)
-    r[j] = fqmul(r[j], zetas_inv[127]);
+  for(j = 0; j < 256; ++j) {
+      // a[j] = montgomery_reduce((int64_t)INVNTT_F * a[j]); // TODO
+      a[j] = fqmul(a[j], zetas_inv[127]);
+  }
 }
 
 /*************************************************

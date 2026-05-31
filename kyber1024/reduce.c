@@ -14,16 +14,35 @@
 *
 * Returns:     integer in {-q+1,...,q-1} congruent to a * R^-1 modulo q.
 **************************************************/
-int16_t montgomery_reduce(int32_t a)
-{
-  int32_t t;
-  int16_t u;
+// int16_t montgomery_reduce(int32_t a)
+// {
+//   int32_t t;
+//   int16_t u;
+//
+//   u = a*QINV;
+//   t = (int32_t)u*KYBER_Q;
+//   t = a - t;
+//   t >>= 16;
+//   return t;
+// }
 
-  u = a*QINV;
-  t = (int32_t)u*KYBER_Q;
-  t = a - t;
-  t >>= 16;
+int16_t modq(int32_t a) {
+  a %= KYBER_Q;
+  if(a < 0)
+    a += KYBER_Q;
+  return (int32_t)a;
+}
+
+int32_t montgomery_reduce_signed(int32_t a) {
+  int32_t t;
+
+  t = (int32_t)a*QINV;
+  t = (a - (int64_t)t*KYBER_Q) >> 16; // TODO: 注意Q=3329, R为2^16次方, 所以这里需要右移16位
   return t;
+}
+
+int16_t montgomery_reduce(int32_t a) {
+  return modq(montgomery_reduce_signed(a));
 }
 
 /*************************************************

@@ -6,6 +6,8 @@
 
 #define MONT 2285 // 2^16 mod q
 #define QINV 62209 // q^-1 mod 2^16
+#define NINV 3316 // 256在mod Q意义下的逆元
+#define INVNTT_F 2385 // R^2 * N^-1 mod Q
 
 #define montgomery_reduce KYBER_NAMESPACE(_montgomery_reduce)
 int16_t montgomery_reduce(int32_t a);
