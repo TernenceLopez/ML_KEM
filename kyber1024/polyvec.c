@@ -179,7 +179,7 @@ void polyvec_invntt_tomont(polyvec *r)
 * Name:        polyvec_pointwise_acc_montgomery
 *
 * Description: Pointwise multiply elements of a and b, accumulate into r,
-*              and multiply by 2^-16.
+*              using ordinary modular arithmetic.
 *
 * Arguments: - poly *r:          pointer to output polynomial
 *            - const polyvec *a: pointer to first input vector of polynomials

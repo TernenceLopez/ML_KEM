@@ -6,6 +6,13 @@
 #include "cbd.h"
 #include "symmetric.h"
 
+static int16_t poly_modq(int32_t a) {
+  a %= KYBER_Q;
+  if(a < 0)
+    a += KYBER_Q;
+  return (int16_t)a;
+}
+
 /*************************************************
 * Name:        poly_compress
 *
@@ -243,7 +250,7 @@ void poly_ntt(poly *r)
 * Name:        poly_invntt_tomont
 *
 * Description: Computes inverse of negacyclic number-theoretic transform (NTT)
-*              of a polynomial in place;
+*              of a polynomial in place in the ordinary modular domain;
 *              inputs assumed to be in bitreversed order, output in normal order
 *
 * Arguments:   - uint16_t *a: pointer to in/output polynomial
@@ -256,7 +263,8 @@ void poly_invntt_tomont(poly *r)
 /*************************************************
 * Name:        poly_basemul_montgomery
 *
-* Description: Multiplication of two polynomials in NTT domain
+* Description: Multiplication of two polynomials in NTT domain using ordinary
+*              modular arithmetic
 *
 * Arguments:   - poly *r:       pointer to output polynomial
 *              - const poly *a: pointer to first input polynomial
@@ -265,27 +273,29 @@ void poly_invntt_tomont(poly *r)
 void poly_basemul_montgomery(poly *r, const poly *a, const poly *b)
 {
   unsigned int i;
+  int16_t zeta;
+
   for(i=0;i<KYBER_N/4;i++) {
-    basemul(&r->coeffs[4*i], &a->coeffs[4*i], &b->coeffs[4*i], zetas[64+i]);
+    zeta = ntt_zeta(64+i);
+    basemul(&r->coeffs[4*i], &a->coeffs[4*i], &b->coeffs[4*i], zeta);
     basemul(&r->coeffs[4*i+2], &a->coeffs[4*i+2], &b->coeffs[4*i+2],
-            -zetas[64+i]);
+            poly_modq(-zeta));
   }
 }
 
 /*************************************************
 * Name:        poly_tomont
 *
-* Description: Inplace conversion of all coefficients of a polynomial
-*              from normal domain to Montgomery domain
+* Description: Inplace normalization of all coefficients of a polynomial
+*              to the ordinary modular domain
 *
 * Arguments:   - poly *r: pointer to input/output polynomial
 **************************************************/
 void poly_tomont(poly *r)
 {
   unsigned int i;
-  const int16_t f = (1ULL << 32) % KYBER_Q;
   for(i=0;i<KYBER_N;i++)
-    r->coeffs[i] = montgomery_reduce((int32_t)r->coeffs[i]*f);
+    r->coeffs[i] = poly_modq(r->coeffs[i]);
 }
 
 /*************************************************

@@ -4,11 +4,8 @@
 #include <stdint.h>
 #include "params.h"
 
-#define zetas KYBER_NAMESPACE(_zetas)
-extern const int16_t zetas[128];
-
-#define zetas_inv KYBER_NAMESPACE(_zetas_inv)
-extern const int16_t zetas_inv[128];
+#define ntt_zeta KYBER_NAMESPACE(_ntt_zeta)
+int16_t ntt_zeta(unsigned int k);
 
 #define ntt KYBER_NAMESPACE(_ntt)
 void ntt(int16_t poly[256]);
